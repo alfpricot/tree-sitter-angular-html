@@ -17,7 +17,7 @@ The generated parser (`src/parser.c`, `src/grammar.json`, `src/node-types.json`)
 
 ### Requirements
 
-- Node.js 24 and a C/C++ toolchain for the Node binding (see `.nvmrc`).
+- Node.js 26 and a C/C++ toolchain for the Node binding (see `.nvmrc`).
 - Rust 1.85 or newer, edition 2024, for the Rust crate.
 
 ## Usage
