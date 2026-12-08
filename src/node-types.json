@@ -5341,6 +5341,10 @@
     "named": false
   },
   {
+    "type": "=&gt;",
+    "named": false
+  },
+  {
     "type": "==",
     "named": false
   },

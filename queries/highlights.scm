@@ -271,6 +271,7 @@
   "||="
   "??="
   "=>"
+  "=&gt;"
 ] @operator
 
 ; `*` is also the structural-directive marker, and `<`/`>` are also tag

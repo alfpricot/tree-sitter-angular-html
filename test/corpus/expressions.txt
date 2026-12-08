@@ -568,3 +568,32 @@ parenthesized expression is not a parameter list
           (arrow_function
             parameter: (identifier)
             body: (identifier)))))))
+
+================================================================================
+entity-encoded arrow
+================================================================================
+
+<li [hidden]="items().some(i =&gt; i.done)"></li>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (property_binding
+        name: (binding_name)
+        value: (call_expression
+          function: (member_expression
+            object: (call_expression
+              function: (identifier)
+              arguments: (arguments))
+            property: (property_identifier))
+          arguments: (arguments
+            (arrow_function
+              parameter: (identifier)
+              body: (member_expression
+                object: (identifier)
+                property: (property_identifier)))))))
+    (end_tag
+      (tag_name))))

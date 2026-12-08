@@ -6,9 +6,10 @@
 // multiplicative, `**`, unary, then postfix and member access.
 //
 // Angular decodes character references in attribute values and in
-// interpolations before parsing them, so `&&`, `<`, `>`, `<=`, `>=` and `&&=`
-// are also accepted in their entity-encoded spellings (`&amp;&amp;`, `&lt;`,
-// `&gt;`, `&lt;=`, `&gt;=`, `&amp;&amp;=`), which HTML-escaping tools produce.
+// interpolations before parsing them, so `&&`, `<`, `>`, `<=`, `>=`, `&&=` and
+// `=>` are also accepted in their entity-encoded spellings (`&amp;&amp;`, `&lt;`,
+// `&gt;`, `&lt;=`, `&gt;=`, `&amp;&amp;=`, `=&gt;`), which HTML-escaping tools
+// produce.
 // The expression rules are shared with block parameters and `@let`, where
 // Angular does not decode references, so the spellings are accepted there too
 // even though Angular rejects them.
@@ -97,7 +98,7 @@ export default {
       PREC.assign,
       seq(
         choice(field('parameter', $.identifier), field('parameters', $.formal_parameters)),
-        '=>',
+        choice('=>', '=&gt;'),
         field('body', $._non_pipe_expression),
       ),
     ),
