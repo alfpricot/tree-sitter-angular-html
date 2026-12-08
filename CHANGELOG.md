@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 (2026-12-08)
+
+### Bug Fixes
+
+* **deps:** accept any cc 1.x release from 1.10 on (#28) (#27)
+
 ## 1.0.1 (2026-11-24)
 
 ### Bug Fixes
