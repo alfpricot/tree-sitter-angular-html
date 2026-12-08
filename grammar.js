@@ -39,7 +39,9 @@ export default grammar({
 
   word: ($) => $.identifier,
 
-  conflicts: (_) => [],
+  // `(a)` is a parenthesized expression or the parameter list of an arrow
+  // function; only the `=>` after the closing parenthesis tells them apart.
+  conflicts: ($) => [[$._primary_expression, $.formal_parameters]],
 
   rules: {
     ...html_rules,

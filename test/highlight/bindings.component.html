@@ -25,3 +25,11 @@
 <!--       ^ keyword -->
 <!--               ^ constant -->
 <!--                        ^ punctuation.bracket -->
+<li [hidden]="items().some((i, n) => i.done)"></li>
+<!--                        ^ variable.parameter -->
+<!--                           ^ variable.parameter -->
+<!--                              ^ operator -->
+<b (click)="count.update(v => v + 1)">x</b>
+<!--                     ^ variable.parameter -->
+<li [hidden]="xs.some(x =&gt; x)"></li>
+<!--                      ^ operator -->

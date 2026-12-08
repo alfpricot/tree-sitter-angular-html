@@ -293,3 +293,307 @@ entity-encoded logical assignment
             (number)))))
     (end_tag
       (tag_name))))
+
+================================================================================
+arrow function with one parameter in a property binding
+================================================================================
+
+<li [hidden]="items().some(i => i.done)"></li>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (property_binding
+        name: (binding_name)
+        value: (call_expression
+          function: (member_expression
+            object: (call_expression
+              function: (identifier)
+              arguments: (arguments))
+            property: (property_identifier))
+          arguments: (arguments
+            (arrow_function
+              parameter: (identifier)
+              body: (member_expression
+                object: (identifier)
+                property: (property_identifier)))))))
+    (end_tag
+      (tag_name))))
+
+================================================================================
+arrow function in an event binding with several statements
+================================================================================
+
+<summary (click)="$event.preventDefault(); showPicker.update(v => !v)"></summary>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (event_binding
+        name: (binding_name)
+        handler: (call_expression
+          function: (member_expression
+            object: (identifier)
+            property: (property_identifier))
+          arguments: (arguments))
+        handler: (call_expression
+          function: (member_expression
+            object: (identifier)
+            property: (property_identifier))
+          arguments: (arguments
+            (arrow_function
+              parameter: (identifier)
+              body: (unary_expression
+                argument: (identifier)))))))
+    (end_tag
+      (tag_name))))
+
+================================================================================
+arrow function with a parameter list in an interpolation
+================================================================================
+
+{{ total((a, b) => a + b) }}
+
+---
+
+(document
+  (interpolation
+    expression: (call_expression
+      function: (identifier)
+      arguments: (arguments
+        (arrow_function
+          parameters: (formal_parameters
+            (identifier)
+            (identifier))
+          body: (binary_expression
+            left: (identifier)
+            right: (identifier)))))))
+
+================================================================================
+arrow function with no parameters
+================================================================================
+
+{{ values.map(() => 0) }}
+
+---
+
+(document
+  (interpolation
+    expression: (call_expression
+      function: (member_expression
+        object: (identifier)
+        property: (property_identifier))
+      arguments: (arguments
+        (arrow_function
+          parameters: (formal_parameters)
+          body: (number))))))
+
+================================================================================
+arrow function in a for block collection
+================================================================================
+
+@for (item of items().filter(i => i.visible); track item.id) { {{ item.name }} }
+
+---
+
+(document
+  (for_block
+    item: (identifier)
+    collection: (call_expression
+      function: (member_expression
+        object: (call_expression
+          function: (identifier)
+          arguments: (arguments))
+        property: (property_identifier))
+      arguments: (arguments
+        (arrow_function
+          parameter: (identifier)
+          body: (member_expression
+            object: (identifier)
+            property: (property_identifier)))))
+    (for_track
+      value: (member_expression
+        object: (identifier)
+        property: (property_identifier)))
+    body: (block
+      (interpolation
+        expression: (member_expression
+          object: (identifier)
+          property: (property_identifier))))))
+
+================================================================================
+arrow function in @let and a structural directive
+================================================================================
+
+@let doubled = values.map(v => v * 2);
+<li *ngFor="let x of xs.filter(x => x.ok)"></li>
+
+---
+
+(document
+  (let_declaration
+    name: (identifier)
+    value: (call_expression
+      function: (member_expression
+        object: (identifier)
+        property: (property_identifier))
+      arguments: (arguments
+        (arrow_function
+          parameter: (identifier)
+          body: (binary_expression
+            left: (identifier)
+            right: (number))))))
+  (element
+    (start_tag
+      (tag_name)
+      (structural_directive
+        name: (binding_name)
+        (template_let
+          name: (identifier))
+        (template_binding
+          key: (binding_key)
+          value: (call_expression
+            function: (member_expression
+              object: (identifier)
+              property: (property_identifier))
+            arguments: (arguments
+              (arrow_function
+                parameter: (identifier)
+                body: (member_expression
+                  object: (identifier)
+                  property: (property_identifier))))))))
+    (end_tag
+      (tag_name))))
+
+================================================================================
+arrow function body extends to the right and a pipe applies to the whole function
+================================================================================
+
+{{ xs.map(x => x ? a : b) | json }}
+
+---
+
+(document
+  (interpolation
+    expression: (pipe_expression
+      value: (call_expression
+        function: (member_expression
+          object: (identifier)
+          property: (property_identifier))
+        arguments: (arguments
+          (arrow_function
+            parameter: (identifier)
+            body: (conditional_expression
+              condition: (identifier)
+              consequence: (identifier)
+              alternative: (identifier)))))
+      name: (pipe_name))))
+
+================================================================================
+nested arrow functions and an assignment body
+================================================================================
+
+<b (click)="items.update(list => list.filter(i => i !== item)); run(() => count = 1); f(a => b => a + b)"></b>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (event_binding
+        name: (binding_name)
+        handler: (call_expression
+          function: (member_expression
+            object: (identifier)
+            property: (property_identifier))
+          arguments: (arguments
+            (arrow_function
+              parameter: (identifier)
+              body: (call_expression
+                function: (member_expression
+                  object: (identifier)
+                  property: (property_identifier))
+                arguments: (arguments
+                  (arrow_function
+                    parameter: (identifier)
+                    body: (binary_expression
+                      left: (identifier)
+                      right: (identifier))))))))
+        handler: (call_expression
+          function: (identifier)
+          arguments: (arguments
+            (arrow_function
+              parameters: (formal_parameters)
+              body: (assignment_expression
+                left: (identifier)
+                right: (number)))))
+        handler: (call_expression
+          function: (identifier)
+          arguments: (arguments
+            (arrow_function
+              parameter: (identifier)
+              body: (arrow_function
+                parameter: (identifier)
+                body: (binary_expression
+                  left: (identifier)
+                  right: (identifier))))))))
+    (end_tag
+      (tag_name))))
+
+================================================================================
+parenthesized expression is not a parameter list
+================================================================================
+
+{{ (a) + fn((b), c => c) }}
+
+---
+
+(document
+  (interpolation
+    expression: (binary_expression
+      left: (parenthesized_expression
+        (identifier))
+      right: (call_expression
+        function: (identifier)
+        arguments: (arguments
+          (parenthesized_expression
+            (identifier))
+          (arrow_function
+            parameter: (identifier)
+            body: (identifier)))))))
+
+================================================================================
+entity-encoded arrow
+================================================================================
+
+<li [hidden]="items().some(i =&gt; i.done)"></li>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (property_binding
+        name: (binding_name)
+        value: (call_expression
+          function: (member_expression
+            object: (call_expression
+              function: (identifier)
+              arguments: (arguments))
+            property: (property_identifier))
+          arguments: (arguments
+            (arrow_function
+              parameter: (identifier)
+              body: (member_expression
+                object: (identifier)
+                property: (property_identifier)))))))
+    (end_tag
+      (tag_name))))
