@@ -27,7 +27,7 @@
 // this way; before a CRLF the escape covers only the carriage return, and
 // the line feed goes through the check.
 
-import { comma_list } from './helpers.js';
+import { comma_list, sep1 } from './helpers.js';
 
 // A quoted string. `line_break` is the external token for a line break inside
 // a string with this quote; it covers the break and the text after it up to
@@ -82,7 +82,27 @@ export default {
       $.conditional_expression,
       $.assignment_expression,
       $.augmented_assignment_expression,
+      $.arrow_function,
     ),
+
+  // `x => body`, `() => body` or `(a, b) => body`. Angular reads an arrow
+  // function wherever it reads a primary expression, and its body as a full
+  // expression without a top-level pipe, so the body runs as far right as it
+  // can and a pipe after it applies to the whole function. Parameters are
+  // plain identifiers with no trailing comma. Angular rejects a block body;
+  // a body that starts with an object literal is accepted here even though
+  // Angular reports it as a block body.
+  arrow_function: ($) =>
+    prec.right(
+      PREC.assign,
+      seq(
+        choice(field('parameter', $.identifier), field('parameters', $.formal_parameters)),
+        '=>',
+        field('body', $._non_pipe_expression),
+      ),
+    ),
+
+  formal_parameters: ($) => seq('(', optional(sep1($.identifier, ',')), ')'),
 
   _primary_expression: ($) =>
     choice(

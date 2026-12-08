@@ -199,6 +199,12 @@
 ((identifier) @variable.builtin
   (#match? @variable.builtin "^\\$(event|implicit|index|first|last|even|odd|count|any)$"))
 
+(arrow_function
+  parameter: (identifier) @variable.parameter)
+
+(formal_parameters
+  (identifier) @variable.parameter)
+
 (property_identifier) @property
 (shorthand_property_identifier) @property
 
@@ -264,6 +270,7 @@
   "&amp;&amp;="
   "||="
   "??="
+  "=>"
 ] @operator
 
 ; `*` is also the structural-directive marker, and `<`/`>` are also tag
