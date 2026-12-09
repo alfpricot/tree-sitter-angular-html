@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 (2026-12-09)
+
+### Features
+
+* **grammar:** parse arrow functions in template expressions (#31)
+
 ## 1.0.2 (2026-12-08)
 
 ### Bug Fixes
