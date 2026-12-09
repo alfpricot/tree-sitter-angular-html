@@ -1,6 +1,7 @@
 animation_binding
 arguments
 array
+arrow_function
 assignment_expression
 attribute
 attribute_name
@@ -37,6 +38,7 @@ false
 for_block
 for_let
 for_track
+formal_parameters
 icu_case
 icu_expression
 icu_selector
