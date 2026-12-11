@@ -15,5 +15,5 @@ Only the latest commit on `main` receives fixes.
 ## Practices
 
 - Never commit credentials; none are needed to build or test this project.
-- Keep dependencies current; Dependabot proposes npm, Cargo and GitHub Actions updates weekly.
+- Keep dependencies current; Dependabot proposes npm, Cargo, Go module, pip, and GitHub Actions updates weekly.
 - Pin third-party GitHub Actions to a commit SHA and keep workflow permissions minimal, as `verify.yml` does.

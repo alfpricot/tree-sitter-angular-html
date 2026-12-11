@@ -4,8 +4,8 @@
 # release commit carries the release version.
 kind = "app"
 manager = "cargo"
-# release.yml publishes to crates.io and npm and creates the GitHub Release
-# after every registry is live, so gala stops after the tag and the dev sync.
+# release.yml publishes every package and creates the GitHub Release once the
+# crate and npm packages are live, so gala stops after the tag and the dev sync.
 publish = false
 githubRelease = false
 releaseBranches = ["main"]
