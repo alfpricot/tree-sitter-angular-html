@@ -6,7 +6,7 @@ Do not open a public issue. Report it privately through [GitHub's private vulner
 
 ## Scope
 
-This policy covers the grammar, the external scanner (`src/scanner.c`), the generated parser, and the Node and Rust bindings in this repository. Memory-safety bugs, hangs, or runaway memory use on untrusted template input are in scope. The tree-sitter runtime and the consuming editor or tool are not.
+This policy covers the grammar, the external scanner (`src/scanner.c`), the generated parser, and the Node, Rust, Python, and Go bindings in this repository. Memory-safety bugs, hangs, or runaway memory use on untrusted template input are in scope. The tree-sitter runtime and the consuming editor or tool are not.
 
 ## Supported versions
 
