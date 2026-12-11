@@ -151,6 +151,9 @@ jobs:
       - name: Fail if the node-kind snapshot is out of date
         run: node tools/node-kinds.mjs --check
 
+      - name: Compile the scanner with warnings as errors
+        run: cc -std=c11 -Wall -Wextra -Wpedantic -Werror -fsyntax-only -Isrc src/scanner.c
+
       - name: Lint the grammar and tooling JS
         run: npm run lint
 
