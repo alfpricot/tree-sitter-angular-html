@@ -10,7 +10,7 @@ This policy covers the grammar, the external scanner (`src/scanner.c`), the gene
 
 ## Supported versions
 
-Only the latest commit on `main` receives fixes.
+Only the latest release receives fixes. A fix ships as a new release cut from `main`.
 
 ## Practices
 

@@ -16,7 +16,7 @@ npx --no-install tree-sitter generate
 cargo build
 ```
 
-You need Node.js 26 (`.nvmrc`) and Rust 1.90 or newer (the crate builds with 1.85, its declared `rust-version`, but `cargo test` and `cargo clippy --all-targets` also build the `tree-sitter` dev-dependency, which needs 1.90). The exact tree-sitter CLI version is declared in `package.json` and resolved by `package-lock.json`; CI uses the same lockfile. `npm start` builds the WebAssembly parser and opens the tree-sitter playground. Go 1.26 or newer (with cgo) and Python 3.11 or newer are needed only when you touch the Go or Python bindings or the parser.
+You need Node.js 26 (`.nvmrc`) and Rust 1.90 or newer. The crate itself builds with 1.85, its declared `rust-version`, but `cargo test` and `cargo clippy --all-targets` also build the `tree-sitter` dev-dependency, which needs 1.90. The exact tree-sitter CLI version is declared in `package.json` and resolved by `package-lock.json`; CI uses the same lockfile. `npm start` builds the WebAssembly parser and opens the tree-sitter playground. Go 1.26 or newer (with cgo) and Python 3.11 or newer are needed only when you touch the Go or Python bindings or the parser.
 
 The generated parser (`src/parser.c`, `src/grammar.json`, `src/node-types.json`) is committed. Regenerate and commit its diff after every change under `grammar/` or to `grammar.js`. A failed generation leaves the prior parser in place, so confirm that generation succeeded before trusting a test run.
 
@@ -27,7 +27,6 @@ npx --no-install tree-sitter test
 node tools/node-kinds.mjs --check
 node tools/fixture-check.mjs
 node --test tools/*.test.mjs
-node tools/package-check.mjs
 npm run lint
 npm run format:check
 cargo fmt --all --check
@@ -44,7 +43,17 @@ pip install . pytest "tree-sitter~=0.25"
 pytest bindings/python/tests
 ```
 
-`test/corpus/` holds per-construct tree assertions; `npx --no-install tree-sitter test -u --show-fields` rewrites their expected trees after a deliberate change (review the diff). `test/highlight/` holds highlight assertions. `test/fixtures/*.html` are whole templates checked for `ERROR`, `MISSING`, and zero-width nodes (see [test/fixtures/README.md](test/fixtures/README.md)). `npm run lint` also type-checks `tools/` and `bindings/node/` with `tsc`. `npm test` needs a full `npm ci` so the native addon is built. CI also compiles `src/scanner.c` with `-Wall -Wextra -Wpedantic -Werror`, fuzzes the parser with `npx --no-install tree-sitter fuzz` when the scanner changes (the command exits 0 even when a case fails, so read its summary for `failed fuzzing`), and, when a path the crate builds from changes, builds the crate with Rust 1.85, its declared `rust-version`. Use `npm run format` to apply formatting; the generated parser under `src/` is excluded. CI also regenerates the parser and fails if it differs from what is committed.
+`test/corpus/` holds per-construct tree assertions; `npx --no-install tree-sitter test -u --show-fields` rewrites their expected trees after a deliberate change (review the diff). `test/highlight/` holds highlight assertions. `test/fixtures/*.html` are whole templates checked for `ERROR`, `MISSING`, and zero-width nodes (see [test/fixtures/README.md](test/fixtures/README.md)).
+
+`npm run lint` also type-checks `tools/` and `bindings/node/` with `tsc`. `npm test` needs a full `npm ci` so the native addon is built. Use `npm run format` to apply formatting; the generated parser under `src/` is excluded.
+
+CI runs a few checks the list above doesn't:
+
+- It regenerates the parser and fails if it differs from what is committed.
+- It compiles `src/scanner.c` with `-Wall -Wextra -Wpedantic -Werror`.
+- When the scanner changes, it fuzzes the parser with `npx --no-install tree-sitter fuzz`. The command exits 0 even when a case fails, so read its summary for `failed fuzzing` when you run it yourself.
+- When a path the crate builds from changes, it builds the crate with Rust 1.85, its declared `rust-version`.
+- It checks the crate and npm package contents with the shared `package-check` action from [alfpricot/tree-sitter-tools](https://github.com/alfpricot/tree-sitter-tools).
 
 ## Pull requests
 
@@ -62,5 +71,5 @@ Releases are cut by gala from the Conventional Commit history when `dev` is prom
 - Two environments, `release` and `publish`.
 - The `RELEASE_DEPLOY_KEY` secret in the `release` environment (not at repository level), with a matching write deploy key that is a bypass actor on the `main` and `dev` rulesets and the `v*` tag ruleset. The `Gala release` workflow runs in that environment and passes the key only to the step that runs gala.
 - A trusted publisher on crates.io for `tree-sitter-angular-html` and on npm for `tree-sitter-angular-html`, each naming this repository, the workflow file `release.yml`, and the environment `publish`. The `Release` workflow exchanges the job's OIDC token for short-lived publish credentials, so the current workflow uses no `CARGO_REGISTRY_TOKEN` or `NPM_TOKEN` secret. Keep both secrets anyway while a tag cut before this setup might need a release re-run: such a re-run runs that tag's own `release.yml`, which still reads them. GitHub Packages uses the workflow's own token.
-- A pending trusted publisher on PyPI for `tree-sitter-angular-html`, naming this repository, the workflow `release.yml`, and the environment `publish` (PyPI accepts a pending publisher for a project that does not exist yet), then the repository variable `PUBLISH_PYPI` set to `true`. Until it is `true`, the release builds the wheels and sdist but publishes nothing to PyPI.
+- A pending trusted publisher on PyPI for `tree-sitter-angular-html`, naming this repository, the workflow `release.yml`, and the environment `publish`. PyPI accepts a pending publisher for a project that does not exist yet. Then set the repository variable `PUBLISH_PYPI` to `true`. Until it is `true`, the release builds the wheels and sdist but publishes nothing to PyPI.
 - Go needs no setup: `go get` reads the module from the repository tags.
