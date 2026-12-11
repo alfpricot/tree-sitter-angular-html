@@ -6,12 +6,14 @@ A [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for Angular 
 
 ## Installation
 
-Install from the Git repository:
-
 ```sh
-npm install github:alfpricot/tree-sitter-angular-html
-cargo add tree-sitter-angular-html --git https://github.com/alfpricot/tree-sitter-angular-html
+npm install tree-sitter-angular-html
+cargo add tree-sitter-angular-html
+go get github.com/alfpricot/tree-sitter-angular-html@latest
+pip install tree-sitter-angular-html
 ```
+
+The Go command works from the first release tag that contains `go.mod`, since Go reads modules straight from the repository tags. The Python package is published to PyPI from the first release with PyPI publishing enabled; until then, install it from a checkout with `pip install .`.
 
 The generated parser (`src/parser.c`, `src/grammar.json`, `src/node-types.json`) is committed, so consumers build the C parser without the tree-sitter CLI. `src/scanner.c` must be compiled with it: it tracks open elements and block braces, and lexes text, tag names and quoted attribute text. The C symbol is `tree_sitter_angular_html`, so this grammar links alongside grammars that export `tree_sitter_html` or `tree_sitter_angular`.
 
@@ -19,6 +21,8 @@ The generated parser (`src/parser.c`, `src/grammar.json`, `src/node-types.json`)
 
 - Node.js 26 and a C/C++ toolchain for the Node binding (see `.nvmrc`).
 - Rust 1.85 or newer, edition 2024, for the Rust crate.
+- Python 3.11 or newer for the Python package.
+- Go 1.26 or newer and cgo (a C compiler) for the Go module.
 
 ## Usage
 
@@ -31,6 +35,29 @@ import angularHtml from 'tree-sitter-angular-html';
 const parser = new Parser();
 parser.setLanguage(angularHtml);
 const tree = parser.parse('@if (user) { <p>{{ user.name }}</p> }');
+```
+
+From Python:
+
+```python
+import tree_sitter_angular_html as grammar
+from tree_sitter import Language, Parser
+
+parser = Parser(Language(grammar.language()))
+tree = parser.parse(b"@if (user) { <p>{{ user.name }}</p> }")
+```
+
+From Go:
+
+```go
+import (
+	tree_sitter "github.com/tree-sitter/go-tree-sitter"
+	tree_sitter_angular_html "github.com/alfpricot/tree-sitter-angular-html/bindings/go"
+)
+
+parser := tree_sitter.NewParser()
+defer parser.Close()
+parser.SetLanguage(tree_sitter.NewLanguage(tree_sitter_angular_html.Language()))
 ```
 
 Or from Rust:
@@ -91,7 +118,7 @@ Like the Angular compiler, the grammar treats an unescaped `@` followed by a let
 - `queries/highlights.scm`: tags, bindings, control-flow keywords, pipes and expressions.
 - `queries/injections.scm`: JavaScript in `<script>`, CSS in `<style>` and in a static `style="..."` attribute.
 
-The Node binding exposes them as `HIGHLIGHTS_QUERY`/`INJECTIONS_QUERY`; the Rust crate as the `HIGHLIGHTS_QUERY`/`INJECTIONS_QUERY` constants.
+The Node binding exposes them as `HIGHLIGHTS_QUERY`/`INJECTIONS_QUERY`; the Rust crate as the `HIGHLIGHTS_QUERY`/`INJECTIONS_QUERY` constants; the Python module has the same two attributes. The optional extra `core` (`pip install "tree-sitter-angular-html[core]"`) pulls in `tree-sitter~=0.25`.
 
 ## How to contribute
 
