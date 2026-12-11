@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 (2026-12-11)
+
+### Features
+
+* add Python and Go bindings (#37)
+
+### Bug Fixes
+
+* **ci:** drop matrix expressions from job names (#42)
+* **scanner:** keep unfinished arrow parameter lists local in recovery (#41) (#30)
+* **release:** check the registries before the prebuild and auth steps (#36)
+
 ## 1.1.0 (2026-12-09)
 
 ### Features
