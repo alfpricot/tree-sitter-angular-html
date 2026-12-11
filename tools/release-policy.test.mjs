@@ -119,7 +119,20 @@ test('resolve checks pyproject.toml and reports whether the tag has one', () => 
   const git = (...args) => run('git', args, { encoding: 'utf8' }).trim();
   const release = (tag, ...files) => {
     git('add', 'Cargo.toml', 'package.json', 'tree-sitter.json', '.gala.toml', ...files);
-    git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-m', tag);
+    // Keep the developer's signing key and global hooks out of these scratch commits.
+    git(
+      '-c',
+      'user.name=Test',
+      '-c',
+      'user.email=test@example.invalid',
+      '-c',
+      'commit.gpgsign=false',
+      '-c',
+      'core.hooksPath=/dev/null',
+      'commit',
+      '-m',
+      tag,
+    );
     git('update-ref', 'refs/remotes/origin/main', 'HEAD');
     git('update-ref', `refs/tags/${tag}`, 'HEAD');
   };

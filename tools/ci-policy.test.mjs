@@ -28,7 +28,8 @@ test('Node packaging changes receive Windows binding verification before merge',
     '.github/workflows/verify.yml',
   ])
     assert(needsWindowsBinding([path]));
-  assert(!needsWindowsBinding(['README.md', 'grammar.js', 'src/parser.c', 'Cargo.toml']));
+  assert(!needsWindowsBinding(['README.md', 'grammar.js', 'Cargo.toml']));
+  assert(needsWindowsBinding(['grammar.js', 'src/parser.c']));
 });
 
 test('renames include the removed source path when classifying prose', () => {
@@ -173,6 +174,24 @@ test('versionsAgree rejects a package.json or tree-sitter.json version drift', (
         '[project]\nversion = "0.1.0"\n',
       ),
     /pyproject\.toml/,
+  );
+});
+
+test('versionsAgree reads the [package] and [project] versions, not the first version key', () => {
+  versionsAgree(
+    '[workspace.package]\nversion = "9.9.9"\n\n[package]\nversion = "0.1.1"\n',
+    '{"version":"0.1.1"}',
+    '{"metadata":{"version":"0.1.1"}}',
+    '[tool.other]\nversion = "9.9.9"\n\n[project]\nversion = "0.1.1"\n',
+  );
+  assert.throws(
+    () =>
+      versionsAgree(
+        '[workspace.package]\nversion = "0.1.1"\n',
+        '{"version":"0.1.1"}',
+        '{"metadata":{"version":"0.1.1"}}',
+      ),
+    /no \[package\] version/,
   );
 });
 

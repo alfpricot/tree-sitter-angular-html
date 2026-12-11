@@ -146,7 +146,16 @@ jobs:
         # fail, since there's nothing built yet) to load the addon.
         run: npm ci --ignore-scripts
       - name: Build the native Node addon prebuild
-        run: npx --no-install prebuildify --napi --strip
+        shell: bash
+        # Tags cut before prebuildify became a devDependency (v1.1.0 and
+        # earlier) do not install it, so a re-dispatch of one of those falls
+        # back to the version this workflow pinned before then.
+        run: |
+          if [ -e node_modules/.bin/prebuildify ]; then
+            npx --no-install prebuildify --napi --strip
+          else
+            npx --yes prebuildify@6.0.1 --napi --strip
+          fi
       - name: Upload the prebuild
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -196,7 +205,10 @@ jobs:
 
   publish-crate:
     name: Publish to crates.io
-    needs: verify
+    # Waits for the prebuilds the npm publishes need: publishing the crate
+    # alone would use up the version on one registry while the npm publishes
+    # are blocked.
+    needs: [verify, prebuild]
     environment: publish
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 
+import { cargoVersion as packageVersion, pyprojectVersion } from './release-policy.mjs';
+
 export function docsOnly(files) {
   // Only prose and repository metadata that nothing builds or tests can skip compilation.
   // LICENSE (package check), .editorconfig (formatter), and .gitattributes (line endings)
@@ -28,11 +30,13 @@ export function needsScannerFuzz(files) {
 }
 
 // What the addon build or its tests treat differently on Windows: the binding
-// and its manifest, the hand-written scanner and the headers it includes, line
-// ending rules, and the workflow that defines the job.
+// and its manifest, the C sources MSVC compiles (the generated parser, the
+// hand-written scanner, and the headers they include), line ending rules, and
+// the workflow that defines the job. A grammar change always regenerates
+// src/parser.c, so it is covered here too.
 export function needsWindowsBinding(files) {
   return files.some((path) =>
-    /^(?:bindings\/node\/|binding\.gyp$|package(?:-lock)?\.json$|src\/scanner\.c$|src\/tree_sitter\/|\.gitattributes$|\.nvmrc$|\.github\/workflows\/verify\.yml$)/.test(
+    /^(?:bindings\/node\/|binding\.gyp$|package(?:-lock)?\.json$|src\/(?:parser|scanner)\.c$|src\/tree_sitter\/|\.gitattributes$|\.nvmrc$|\.github\/workflows\/verify\.yml$)/.test(
       path,
     ),
   );
@@ -64,7 +68,10 @@ export function canSkipEditedBuild(event, priorVerified) {
  * @param {string} [pyproject] undefined for a tree without Python bindings
  */
 export function versionsAgree(cargoToml, packageJson, treeSitterJson, pyproject) {
-  const cargoVersion = cargoToml.match(/^version\s*=\s*"([^"]+)"\s*$/m)?.[1];
+  // The same section-scoped readers the release uses, so Verify and a release
+  // never read a different version from one manifest.
+  const cargoVersion = packageVersion(cargoToml);
+  assert(cargoVersion, 'Cargo.toml has no [package] version');
   const npmVersion = JSON.parse(packageJson).version;
   const treeSitterVersion = JSON.parse(treeSitterJson).metadata?.version;
   assert.equal(
@@ -78,7 +85,7 @@ export function versionsAgree(cargoToml, packageJson, treeSitterJson, pyproject)
     `tree-sitter.json metadata.version "${treeSitterVersion}" must match Cargo.toml version "${cargoVersion}"`,
   );
   if (pyproject === undefined) return;
-  const pythonVersion = pyproject.match(/^version\s*=\s*"([^"]+)"\s*$/m)?.[1];
+  const pythonVersion = pyprojectVersion(pyproject);
   assert.equal(
     pythonVersion,
     cargoVersion,
