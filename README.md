@@ -16,8 +16,6 @@ go get github.com/alfpricot/tree-sitter-angular-html@latest
 pip install tree-sitter-angular-html
 ```
 
-The Go command works from the first release tag that contains `go.mod`, since Go reads modules straight from the repository tags. The Python package is published to PyPI from the first release with PyPI publishing enabled; until then, install it from a checkout with `pip install .`.
-
 The generated parser (`src/parser.c`, `src/grammar.json`, `src/node-types.json`) is committed, so consumers build the C parser without the tree-sitter CLI. `src/scanner.c` must be compiled with it: it tracks open elements and block braces, and lexes text, tag names and quoted attribute text. The C symbol is `tree_sitter_angular_html`, so this grammar links alongside grammars that export `tree_sitter_html` or `tree_sitter_angular`.
 
 ### Requirements
