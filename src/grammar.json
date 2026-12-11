@@ -2715,7 +2715,12 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "STRING",
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_formal_parameters_start"
+          },
+          "named": false,
           "value": "("
         },
         {
@@ -4509,12 +4514,7 @@
       "value": "\\s+"
     }
   ],
-  "conflicts": [
-    [
-      "_primary_expression",
-      "formal_parameters"
-    ]
-  ],
+  "conflicts": [],
   "precedences": [],
   "externals": [
     {
@@ -4584,6 +4584,10 @@
     {
       "type": "SYMBOL",
       "name": "_single_string_line_break"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_formal_parameters_start"
     },
     {
       "type": "SYMBOL",

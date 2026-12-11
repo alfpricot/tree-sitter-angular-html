@@ -23,8 +23,8 @@ test('exports the angular_html language name', async () => {
 
 test('exports the query files', async () => {
   const { default: language } = await import('./index.js');
-  assert.match(language.HIGHLIGHTS_QUERY, /@keyword/);
-  assert.match(language.INJECTIONS_QUERY, /injection\.language/);
+  assert.match(/** @type {string} */ (language.HIGHLIGHTS_QUERY), /@keyword/);
+  assert.match(/** @type {string} */ (language.INJECTIONS_QUERY), /injection\.language/);
 });
 
 test('parses control flow and bindings without error', async () => {

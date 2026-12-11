@@ -19,6 +19,9 @@
 //   string closes on a later line with no markup, brace or block start in
 //   between (`scan_string_line_break`), so a stray quote still ends at its
 //   line.
+// - A `(` opens an arrow function's parameter list only when the matching
+//   `)` is followed by `=>` (`scan_formal_parameters_start`), so an
+//   unfinished list recovers as a parenthesis inside its expression.
 
 #include "tree_sitter/alloc.h"
 #include "tree_sitter/array.h"
@@ -46,6 +49,7 @@ enum TokenType {
     ICU_START,
     DOUBLE_STRING_LINE_BREAK,
     SINGLE_STRING_LINE_BREAK,
+    FORMAL_PARAMETERS_START,
     ERROR_SENTINEL,
 };
 
@@ -678,6 +682,42 @@ static bool scan_string_line_break(TSLexer *lexer, int32_t quote, enum TokenType
     }
 }
 
+static inline bool is_identifier_char(int32_t c) {
+    return is_ascii_alpha(c) || (c >= '0' && c <= '9') || c == '_' || c == '$';
+}
+
+// The `(` that opens an arrow function's parameter list. It is lexed only
+// when the matching `)` is followed by `=>` (or `=&gt;`), looking past
+// nothing but identifiers, commas and whitespace; every other `(` is a
+// parenthesis. Without this, a list that never reaches `=>` (`(a, b` in an
+// unfinished binding) leaves the parser inside a parameter list that no
+// single inserted token can repair, and error recovery skips the rest of the
+// document instead of ending the error at the closing quote or `}}`.
+static bool scan_formal_parameters_start(TSLexer *lexer) {
+    advance(lexer);
+    lexer->mark_end(lexer);
+    while (is_identifier_char(lexer->lookahead) || lexer->lookahead == ',' ||
+           is_space(lexer->lookahead)) {
+        advance(lexer);
+    }
+    if (lexer->lookahead != ')') return false;
+    advance(lexer);
+    while (is_space(lexer->lookahead)) advance(lexer);
+    if (lexer->lookahead != '=') return false;
+    advance(lexer);
+    if (lexer->lookahead == '&') {
+        for (const char *rest = "gt;"; *rest; rest++) {
+            advance(lexer);
+            if (lexer->lookahead != *rest) return false;
+        }
+        lexer->result_symbol = FORMAL_PARAMETERS_START;
+        return true;
+    }
+    if (lexer->lookahead != '>') return false;
+    lexer->result_symbol = FORMAL_PARAMETERS_START;
+    return true;
+}
+
 static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
     bool in_error_recovery = valid_symbols[ERROR_SENTINEL];
     bool after_recovered_comment = scanner->recovered_comment;
@@ -718,6 +758,10 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
     }
 
     while (is_space(lexer->lookahead)) skip(lexer);
+
+    if (lexer->lookahead == '(' && valid_symbols[FORMAL_PARAMETERS_START] && !in_error_recovery) {
+        return scan_formal_parameters_start(lexer);
+    }
 
     switch (lexer->lookahead) {
         case '<':

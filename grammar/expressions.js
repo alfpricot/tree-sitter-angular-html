@@ -103,7 +103,14 @@ export default {
       ),
     ),
 
-  formal_parameters: ($) => seq('(', optional(sep1($.identifier, ',')), ')'),
+  // `(a)` is a parenthesized expression or a parameter list; only the `=>`
+  // after the closing parenthesis tells them apart. The external scanner
+  // looks ahead for it and lexes the opening parenthesis of a parameter list
+  // as its own token (`scan_formal_parameters_start` in src/scanner.c), so a
+  // list that never reaches `=>` is read as a parenthesis and error recovery
+  // stays inside the binding or interpolation.
+  formal_parameters: ($) =>
+    seq(alias($._formal_parameters_start, '('), optional(sep1($.identifier, ',')), ')'),
 
   _primary_expression: ($) =>
     choice(
