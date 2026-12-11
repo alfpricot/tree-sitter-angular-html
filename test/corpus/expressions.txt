@@ -597,3 +597,34 @@ entity-encoded arrow
                 property: (property_identifier)))))))
     (end_tag
       (tag_name))))
+
+
+================================================================================
+arrow function parameter list across lines with an encoded arrow
+================================================================================
+
+<b [x]="f(( a ,
+  b ) =&gt; a, (c) + d)"></b>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (property_binding
+        name: (binding_name)
+        value: (call_expression
+          function: (identifier)
+          arguments: (arguments
+            (arrow_function
+              parameters: (formal_parameters
+                (identifier)
+                (identifier))
+              body: (identifier))
+            (binary_expression
+              left: (parenthesized_expression
+                (identifier))
+              right: (identifier))))))
+    (end_tag
+      (tag_name))))
