@@ -16,7 +16,7 @@ npx --no-install tree-sitter generate
 cargo build
 ```
 
-You need Node.js 26 (`.nvmrc`) and Rust 1.85 or newer. The exact tree-sitter CLI version is declared in `package.json` and resolved by `package-lock.json`; CI uses the same lockfile. `npm start` builds the WebAssembly parser and opens the tree-sitter playground.
+You need Node.js 26 (`.nvmrc`) and Rust 1.90 or newer (the crate builds with 1.85, its declared `rust-version`, but `cargo test` and `cargo clippy --all-targets` also build the `tree-sitter` dev-dependency, which needs 1.90). The exact tree-sitter CLI version is declared in `package.json` and resolved by `package-lock.json`; CI uses the same lockfile. `npm start` builds the WebAssembly parser and opens the tree-sitter playground.
 
 The generated parser (`src/parser.c`, `src/grammar.json`, `src/node-types.json`) is committed. Regenerate and commit its diff after every change under `grammar/` or to `grammar.js`. A failed generation leaves the prior parser in place, so confirm that generation succeeded before trusting a test run.
 
@@ -53,4 +53,4 @@ Releases are cut by gala from the Conventional Commit history when `dev` is prom
 
 - Two environments, `release` and `publish`.
 - The `RELEASE_DEPLOY_KEY` secret in the `release` environment (not at repository level), with a matching write deploy key that is a bypass actor on the `main` and `dev` rulesets and the `v*` tag ruleset. The `Gala release` workflow runs in that environment and passes the key only to the step that runs gala.
-- A trusted publisher on crates.io for `tree-sitter-angular-html` and on npm for `tree-sitter-angular-html`, each naming this repository, the workflow file `release.yml`, and the environment `publish`. The `Release` workflow exchanges the job's OIDC token for short-lived publish credentials, so no `CARGO_REGISTRY_TOKEN` or `NPM_TOKEN` secret is used; delete those secrets once the trusted publishers are in place. GitHub Packages uses the workflow's own token.
+- A trusted publisher on crates.io for `tree-sitter-angular-html` and on npm for `tree-sitter-angular-html`, each naming this repository, the workflow file `release.yml`, and the environment `publish`. The `Release` workflow exchanges the job's OIDC token for short-lived publish credentials, so the current workflow uses no `CARGO_REGISTRY_TOKEN` or `NPM_TOKEN` secret. Keep both secrets anyway while a tag cut before this setup might need a release re-run: such a re-run runs that tag's own `release.yml`, which still reads them. GitHub Packages uses the workflow's own token.
