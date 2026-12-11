@@ -14,7 +14,7 @@ The grammar owns syntax and nothing past it. It produces a tree and attaches no 
 
 ### [src/scanner.c](src/scanner.c)
 
-The external scanner, adapted from `tree-sitter-html`. It keeps a stack of open elements to produce matching and implicit end tags and raw text, and pushes a marker at each block `{` and each ICU message `{` so an end tag cannot close an element outside the innermost block. It also decides whether a `{` opens an ICU message, by looking for a value, a comma, a message type and a second comma after it, and whether a line break inside an expression string continues the string, by looking ahead for the closing quote with no markup, brace or block start before it.
+The external scanner, adapted from `tree-sitter-html`. It keeps a stack of open elements to produce matching and implicit end tags and raw text, and pushes a marker at each block `{` and each ICU message `{` so an end tag cannot close an element outside the innermost block. It also decides whether a `{` opens an ICU message, by looking for a value, a comma, a message type and a second comma after it, and whether a line break inside an expression string continues the string, by looking ahead for the closing quote with no markup, brace or block start before it. Finally, it decides whether a `(` opens an arrow function's parameter list, by looking for identifiers and commas up to a `)` followed by `=>`; every other `(` is a parenthesis, so an unfinished list such as `(a, b` recovers inside its binding or interpolation instead of swallowing the rest of the template.
 
 ### [src/](src)
 
