@@ -32,16 +32,13 @@ export default grammar({
     $._icu_start,
     $._double_string_line_break,
     $._single_string_line_break,
+    $._formal_parameters_start,
     // Never used by a rule: it is only valid while the parser is
     // recovering from an error, which is how the scanner detects that.
     $._error_sentinel,
   ],
 
   word: ($) => $.identifier,
-
-  // `(a)` is a parenthesized expression or the parameter list of an arrow
-  // function; only the `=>` after the closing parenthesis tells them apart.
-  conflicts: ($) => [[$._primary_expression, $.formal_parameters]],
 
   rules: {
     ...html_rules,

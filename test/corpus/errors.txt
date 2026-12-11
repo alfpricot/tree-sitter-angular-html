@@ -213,3 +213,63 @@ arrow function parameter that is not an identifier
 ---
 
 
+================================================================================
+an unfinished arrow parameter list in a binding does not reach the next element
+================================================================================
+
+<b [x]="(a, b"></b>
+<p [x]="y1">ok</p>
+<p [x]="y2">ok</p>
+
+---
+
+(document
+  (ERROR
+    (tag_name)
+    (binding_name)
+    (identifier)
+    (text))
+  (text)
+  (element
+    (start_tag
+      (tag_name)
+      (property_binding
+        name: (binding_name)
+        value: (identifier)))
+    (text)
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (property_binding
+        name: (binding_name)
+        value: (identifier)))
+    (text)
+    (end_tag
+      (tag_name))))
+
+
+================================================================================
+an unfinished arrow parameter list in an interpolation does not reach the next element
+================================================================================
+
+{{ (a, b }}
+<p [x]="y1">ok</p>
+
+---
+
+(document
+  (ERROR
+    (identifier))
+  (text)
+  (ERROR)
+  (element
+    (start_tag
+      (tag_name)
+      (property_binding
+        name: (binding_name)
+        value: (identifier)))
+    (text)
+    (end_tag
+      (tag_name))))
