@@ -7,17 +7,26 @@
 #  Triggers            pull_request
 #                      push (dev, main)
 #                      workflow_dispatch
-#  Purpose             Regenerate the parser from grammar.js and fail on any
+#  Purpose             Regenerate the parser from grammar.js, fail on any
 #                      drift in the generated parser or the committed
-#                      node-kind snapshot, lint and format-check the grammar
-#                      and tooling JavaScript, run the corpus and highlight
-#                      tests, parse every fixture and fail on any
-#                      ERROR/MISSING/zero-width node, build and test the Rust
-#                      and Node bindings, validate the PR title, scan the
-#                      working tree and Git history for secrets, and lint
-#                      workflow/YAML files. A final aggregate job rolls every
-#                      check up into a single `Verify` status for branch
-#                      rulesets to require.
+#                      node-kind snapshot, lint, type-check, and
+#                      format-check the grammar and tooling JavaScript, run
+#                      the tree-sitter corpus and highlight tests, parse
+#                      every fixture and fail on any ERROR/MISSING/zero-width
+#                      node, compile the scanner with warnings as errors and
+#                      fuzz it when it changes, build and test the Rust
+#                      binding (and, when a path the crate builds from
+#                      changes, build it at its declared minimum Rust
+#                      version), build and test the Node binding (on
+#                      Windows too when the addon build changes, and on
+#                      every push to main), check the crate and npm package
+#                      contents, validate the PR title, scan the working
+#                      tree and Git history for secrets, and lint
+#                      workflow/YAML files. Draft pull requests skip the
+#                      build jobs, and a title or body edit skips them when
+#                      this head already passed. A final aggregate job
+#                      rolls every check up into a single `Verify` status
+#                      for branch rulesets to require.
 #
 #                      workflow_dispatch lets a maintainer run the checks by
 #                      hand on any branch.
@@ -27,7 +36,7 @@ name: Verify
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft]
   push:
     branches: [dev, main]
   workflow_dispatch:
@@ -37,10 +46,170 @@ permissions:
 
 concurrency:
   group: verify-${{ github.workflow }}-${{ github.ref }}
-  # A PR title/body edit must never cancel an in-flight build of this head.
+  # A PR title/body edit must never cancel an in-flight run that is
+  # actually building this head SHA — only a real new commit
+  # (synchronize) or another non-edit trigger should preempt one.
   cancel-in-progress: ${{ github.event.action != 'edited' }}
 
 jobs:
+  # Bundles the changed-paths check with other small, checkout-only
+  # checks (secret scanning, workflow/YAML linting, and the CI policy
+  # tests) that each used to pay their own per-job minute for a few
+  # seconds of work. It runs on every pull
+  # request, so nothing here is skipped for a docs-only change.
+  changes:
+    name: Changed paths, secret scanning, and workflow/YAML checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      build: ${{ steps.paths.outputs.build }}
+      rust: ${{ steps.paths.outputs.rust }}
+      scanner: ${{ steps.paths.outputs.scanner }}
+      windows: ${{ steps.paths.outputs.windows }}
+    env:
+      GITLEAKS_VERSION: '8.30.1'
+      ACTIONLINT_VERSION: '1.7.12'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Cache Gitleaks
+        id: cache-gitleaks
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/bin/gitleaks
+          key: gitleaks-${{ env.GITLEAKS_VERSION }}-linux-x64
+
+      - name: Install Gitleaks
+        if: steps.cache-gitleaks.outputs.cache-hit != 'true'
+        env:
+          VERSION: ${{ env.GITLEAKS_VERSION }}
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}"
+          asset="gitleaks_${VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$tmp/$asset" "$base/$asset"
+          curl -sSfL -o "$tmp/checksums.txt" "$base/gitleaks_${VERSION}_checksums.txt"
+          ( cd "$tmp" && grep " $asset\$" checksums.txt | sha256sum --check - )
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "$tmp/$asset" -C "$tmp" gitleaks
+          install -m 0755 "$tmp/gitleaks" "$HOME/.local/bin/gitleaks"
+
+      - name: Run Gitleaks
+        id: scan
+        run: $HOME/.local/bin/gitleaks detect --no-git --redact --source . --exit-code 1 --report-format json --report-path gitleaks-report.json
+
+      - name: Scan Git history with Gitleaks
+        id: history-scan
+        # The two scans are independent: run the history scan even when the
+        # working-tree scan failed, so the upload below gets both reports.
+        # Skipped when a setup step failed before the tree scan could start.
+        if: always() && steps.scan.outcome != 'skipped'
+        run: $HOME/.local/bin/gitleaks detect --redact --source . --exit-code 1 --report-format json --report-path gitleaks-history-report.json
+
+      - name: Upload redacted secret scan report
+        if: failure() && (steps.scan.outcome == 'failure' || steps.history-scan.outcome == 'failure')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gitleaks-report
+          path: gitleaks-*report.json
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Cache actionlint
+        id: cache-actionlint
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/bin/actionlint
+          key: actionlint-linux-amd64-${{ env.ACTIONLINT_VERSION }}
+
+      - name: Install actionlint
+        if: steps.cache-actionlint.outputs.cache-hit != 'true'
+        env:
+          VERSION: ${{ env.ACTIONLINT_VERSION }}
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          base="https://github.com/rhysd/actionlint/releases/download/v${VERSION}"
+          asset="actionlint_${VERSION}_linux_amd64.tar.gz"
+          curl -sSfL -o "$tmp/$asset" "$base/$asset"
+          curl -sSfL -o "$tmp/checksums.txt" "$base/actionlint_${VERSION}_checksums.txt"
+          ( cd "$tmp" && grep " $asset\$" checksums.txt | sha256sum --check - )
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "$tmp/$asset" -C "$tmp" actionlint
+          install -m 0755 "$tmp/actionlint" "$HOME/.local/bin/actionlint"
+
+      - name: Run actionlint
+        run: $HOME/.local/bin/actionlint -color -ignore 'SC[0-9]+:(info|style):'
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.x'
+
+      - name: Test CI policy
+        run: node --test tools/*.test.mjs
+
+      - name: Check Cargo.toml, package.json, and tree-sitter.json agree
+        # gala refuses to plan a release when they disagree; failing here
+        # catches the drift on the pull request instead of on main.
+        run: node tools/ci-policy.mjs versions
+
+      - name: Validate YAML files
+        run: |
+          python3 -m pip install --disable-pip-version-check --quiet pyyaml
+          python3 - <<'PYEOF'
+          import sys
+          import yaml
+          from pathlib import Path
+
+          ignored = {".git", "node_modules", "target", "dist"}
+          failures = []
+          for path in Path(".").rglob("*.y*ml"):
+              if any(part in ignored for part in path.parts):
+                  continue
+              try:
+                  with path.open("r", encoding="utf-8") as f:
+                      list(yaml.safe_load_all(f))
+              except yaml.YAMLError as exc:
+                  failures.append(f"{path}: {exc}")
+
+          if failures:
+              print("Invalid YAML found:")
+              for failure in failures:
+                  print(f"  {failure}")
+              sys.exit(1)
+          print("All YAML files parsed cleanly.")
+          PYEOF
+
+      # A pure title/body edit carries no new commit, so the head SHA is
+      # unchanged from whatever run last built it. Before skipping the
+      # build jobs for that reason, confirm THIS SHA's own most recent
+      # completed `Verify` run actually succeeded — otherwise a prior
+      # failed or still-running build for this exact commit would be
+      # silently overwritten by a green "nothing to do" result.
+      - name: Check this head SHA's most recent completed Verify run
+        id: prior
+        if: github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha="${{ github.event.pull_request.head.sha }}"
+          conclusion=$(gh api "repos/${{ github.repository }}/commits/${sha}/check-runs" --jq '[.check_runs[] | select(.name == "Verify" and .status == "completed")] | sort_by(.completed_at) | last | .conclusion // "none"')
+          echo "conclusion=$conclusion" >> "$GITHUB_OUTPUT"
+
+      - id: paths
+        env:
+          PRIOR_VERIFIED: ${{ steps.prior.outputs.conclusion == 'success' }}
+        run: node tools/ci-policy.mjs changes
+
   pr-title:
     name: PR title
     if: github.event_name == 'pull_request'
@@ -68,58 +237,14 @@ jobs:
             build
             security
 
-  secret-scanning:
-    name: Secret scanning
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    env:
-      GITLEAKS_VERSION: '8.30.1'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Cache Gitleaks
-        id: cache-gitleaks
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.local/bin/gitleaks
-          key: gitleaks-${{ env.GITLEAKS_VERSION }}-linux-x64
-
-      - name: Install Gitleaks
-        if: steps.cache-gitleaks.outputs.cache-hit != 'true'
-        uses: ./.github/actions/install-release-tool
-        with:
-          repo: gitleaks/gitleaks
-          tool: gitleaks
-          version: ${{ env.GITLEAKS_VERSION }}
-          asset: gitleaks_${{ env.GITLEAKS_VERSION }}_linux_x64.tar.gz
-
-      - name: Scan the working tree with Gitleaks
-        run: $HOME/.local/bin/gitleaks detect --no-git --source . --exit-code 1 --report-format json --report-path gitleaks-report.json
-
-      - name: Scan Git history with Gitleaks
-        run: $HOME/.local/bin/gitleaks detect --source . --exit-code 1 --report-format json --report-path gitleaks-history-report.json
-
-      - name: Upload Gitleaks report on failure
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gitleaks-report
-          # The history scan is often the step that fails, so upload both
-          # reports — the working-tree one alone can be empty.
-          path: |
-            gitleaks-report.json
-            gitleaks-history-report.json
-          if-no-files-found: ignore
-
   verify:
     name: Grammar, fixtures, Rust build/test
+    needs: changes
+    if: github.event.pull_request.draft != true && needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -160,16 +285,20 @@ jobs:
       - name: Check formatting of the grammar and tooling JS
         run: npm run format:check
 
-      - name: Test the release policy scripts
-        run: node --test tools/*.test.mjs
-
-      - name: Check Cargo.toml, package.json, and tree-sitter.json agree
-        # gala refuses to plan a release when they disagree; failing here
-        # catches the drift on the pull request instead of on main.
-        run: node tools/release-policy.mjs versions
-
       - name: Run corpus and highlight tests
         run: npx --no-install tree-sitter test
+
+      - name: Fuzz the parser when the scanner changes
+        if: needs.changes.outputs.scanner == 'true'
+        # `tree-sitter fuzz` exits 0 when a case parses wrongly, so read its
+        # summary too.
+        run: |
+          set -euo pipefail
+          npx --no-install tree-sitter fuzz --iterations 100 2>&1 | tee "$RUNNER_TEMP/fuzz.log"
+          if grep -q 'failed fuzzing' "$RUNNER_TEMP/fuzz.log"; then
+            echo "tree-sitter fuzz reported failures" >&2
+            exit 1
+          fi
 
       - name: Parse every fixture and fail on ERROR/MISSING or zero-width nodes
         run: node tools/fixture-check.mjs
@@ -178,24 +307,80 @@ jobs:
         run: cargo fmt --all --check
 
       - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
       - name: Cargo build & test
-        run: cargo test
+        run: cargo test --workspace
 
-      - name: Verify publishable package contents
-        # The same crate and npm package checks release.yml runs before
-        # publishing, so a packaging gap fails here first.
+      - name: Verify package contents
         run: node tools/package-check.mjs
+
+  msrv:
+    name: Rust build at the declared minimum Rust version
+    needs: changes
+    if: github.event.pull_request.draft != true && needs.changes.outputs.build == 'true' && needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch as of 2026-11-27; installs the current stable Rust (action itself publishes no version tags)
+
+      - name: Cache cargo registry and build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: msrv
+
+      # The crate's `rust-version` is a promise to consumers on older
+      # toolchains; building the library at exactly that version keeps it
+      # honest. It is built from a throwaway consumer project whose own
+      # rust-version matches that floor, so dependencies resolve the way a
+      # consumer's would. Inside this repository the tree-sitter
+      # dev-dependency pulls in releases that need a newer compiler, which
+      # a real consumer never sees. The project lives in $RUNNER_TEMP, so it
+      # leaves no Cargo.lock in the workspace.
+      - name: Check the crate builds at its declared minimum Rust version
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.85 --profile minimal --no-self-update
+          check_floor() {
+            local toolchain="$1" dependency="$2"
+            local consumer="$RUNNER_TEMP/msrv-$toolchain"
+            mkdir -p "$consumer/src"
+            : > "$consumer/src/lib.rs"
+            cat > "$consumer/Cargo.toml" <<EOF
+          [package]
+          name = "msrv-consumer"
+          version = "0.0.0"
+          edition = "2024"
+          rust-version = "$toolchain"
+          publish = false
+
+          [dependencies]
+          $dependency
+
+          [workspace]
+          EOF
+            (cd "$consumer" && cargo "+$toolchain" check)
+          }
+          check_floor 1.85 "tree-sitter-angular-html = { path = \"$GITHUB_WORKSPACE\" }"
 
   node-binding:
     name: Node binding build/test
+    needs: changes
+    if: github.event.pull_request.draft != true && needs.changes.outputs.build == 'true'
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(needs.changes.outputs.windows == 'true' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -211,78 +396,21 @@ jobs:
       - name: Run the Node binding tests
         run: npm test
 
-  workflow-meta:
-    name: Workflow and YAML checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    env:
-      ACTIONLINT_VERSION: '1.7.12'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Cache actionlint
-        id: cache-actionlint
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.local/bin/actionlint
-          key: actionlint-linux-amd64-${{ env.ACTIONLINT_VERSION }}
-
-      - name: Install actionlint
-        if: steps.cache-actionlint.outputs.cache-hit != 'true'
-        uses: ./.github/actions/install-release-tool
-        with:
-          repo: rhysd/actionlint
-          tool: actionlint
-          version: ${{ env.ACTIONLINT_VERSION }}
-          asset: actionlint_${{ env.ACTIONLINT_VERSION }}_linux_amd64.tar.gz
-
-      - name: Run actionlint
-        run: $HOME/.local/bin/actionlint -color -ignore 'SC[0-9]+:(info|style):'
-
-      - name: Validate YAML files
-        run: |
-          python3 -m pip install --disable-pip-version-check --quiet pyyaml
-          python3 - <<'PYEOF'
-          import sys
-          import yaml
-          from pathlib import Path
-
-          ignored = {".git", "node_modules", "target", "dist"}
-          failures = []
-          for path in Path(".").rglob("*.y*ml"):
-              if any(part in ignored for part in path.parts):
-                  continue
-              try:
-                  with path.open("r", encoding="utf-8") as f:
-                      list(yaml.safe_load_all(f))
-              except yaml.YAMLError as exc:
-                  failures.append(f"{path}: {exc}")
-
-          if failures:
-              print("Invalid YAML found:")
-              for failure in failures:
-                  print(f"  {failure}")
-              sys.exit(1)
-          print("All YAML files parsed cleanly.")
-          PYEOF
-
   ci:
     # A dispatched run must report as `Verify` too: it is how a
     # GITHUB_TOKEN-pushed release or sync branch satisfies the required check.
     name: ${{ github.event_name == 'push' && 'Verify (push)' || 'Verify' }}
-    needs: [verify, node-binding, secret-scanning, pr-title, workflow-meta]
+    needs: [changes, verify, msrv, node-binding, pr-title]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require every job to succeed (pr-title may skip outside PRs)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.x'
+      - name: Require successful jobs and only planned skips
         env:
           JOB_RESULTS: ${{ toJSON(needs) }}
-        run: |
-          echo "$JOB_RESULTS" | jq -e '
-            to_entries
-            | all(.value.result == "success" or (.key == "pr-title" and .value.result == "skipped"))
-          '
+          IS_DRAFT: ${{ github.event.pull_request.draft || false }}
+        run: node tools/ci-policy.mjs verify
