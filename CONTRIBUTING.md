@@ -26,15 +26,18 @@ The generated parser (`src/parser.c`, `src/grammar.json`, `src/node-types.json`)
 npx --no-install tree-sitter test
 node tools/node-kinds.mjs --check
 node tools/fixture-check.mjs
+node --test tools/*.test.mjs
+node tools/ci-policy.mjs versions
+node tools/package-check.mjs
 npm run lint
 npm run format:check
 cargo fmt --all --check
-cargo clippy --all-targets -- -D warnings
-cargo test
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace
 npm test
 ```
 
-`test/corpus/` holds per-construct tree assertions; `npx --no-install tree-sitter test -u --show-fields` rewrites their expected trees after a deliberate change (review the diff). `test/highlight/` holds highlight assertions. `test/fixtures/*.html` are whole templates checked for `ERROR`, `MISSING`, and zero-width nodes (see [test/fixtures/README.md](test/fixtures/README.md)). `npm test` needs a full `npm ci` so the native addon is built. Use `npm run format` to apply formatting; the generated parser under `src/` is excluded. CI also regenerates the parser and fails if it differs from what is committed.
+`test/corpus/` holds per-construct tree assertions; `npx --no-install tree-sitter test -u --show-fields` rewrites their expected trees after a deliberate change (review the diff). `test/highlight/` holds highlight assertions. `test/fixtures/*.html` are whole templates checked for `ERROR`, `MISSING`, and zero-width nodes (see [test/fixtures/README.md](test/fixtures/README.md)). `npm run lint` also type-checks `tools/` and `bindings/node/` with `tsc`. `npm test` needs a full `npm ci` so the native addon is built. CI also compiles `src/scanner.c` with `-Wall -Wextra -Wpedantic -Werror`, fuzzes the parser with `npx --no-install tree-sitter fuzz` when the scanner changes (the command exits 0 even when a case fails, so read its summary for `failed fuzzing`), and, when a path the crate builds from changes, builds the crate with Rust 1.85, its declared `rust-version`. Use `npm run format` to apply formatting; the generated parser under `src/` is excluded. CI also regenerates the parser and fails if it differs from what is committed.
 
 ## Pull requests
 
@@ -47,4 +50,8 @@ npm test
 
 ## Releases
 
-Releases are cut by gala from the Conventional Commit history when `dev` is promoted to `main`; do not bump versions or edit `CHANGELOG.md` by hand. `feat` commits bump the minor version, `fix`, `perf`, `refactor` and `revert` bump the patch version, and a `!` suffix or `BREAKING CHANGE:` footer bumps the major version. The version lives in `Cargo.toml`, `package.json`, and `tree-sitter.json`, and a release bumps all three and regenerates the parser in the release commit. The `Gala release` workflow needs the `RELEASE_DEPLOY_KEY` secret and a matching write deploy key that is a bypass actor on the `main` and `dev` rulesets and the `v*` tag ruleset. The `Release` workflow it dispatches publishes to crates.io and npm with the `CARGO_REGISTRY_TOKEN` and `NPM_TOKEN` secrets, and to GitHub Packages with the workflow's own token.
+Releases are cut by gala from the Conventional Commit history when `dev` is promoted to `main`; do not bump versions or edit `CHANGELOG.md` by hand. `feat` commits bump the minor version, `fix`, `perf`, `refactor` and `revert` bump the patch version, and a `!` suffix or `BREAKING CHANGE:` footer bumps the major version. The version lives in `Cargo.toml`, `package.json`, and `tree-sitter.json`, and a release bumps all three and regenerates the parser in the release commit. Publishing needs this repository setup:
+
+- Two environments, `release` and `publish`.
+- The `RELEASE_DEPLOY_KEY` secret in the `release` environment (not at repository level), with a matching write deploy key that is a bypass actor on the `main` and `dev` rulesets and the `v*` tag ruleset. The `Gala release` workflow runs in that environment and passes the key only to the step that runs gala.
+- A trusted publisher on crates.io for `tree-sitter-angular-html` and on npm for `tree-sitter-angular-html`, each naming this repository, the workflow file `release.yml`, and the environment `publish`. The `Release` workflow exchanges the job's OIDC token for short-lived publish credentials, so no `CARGO_REGISTRY_TOKEN` or `NPM_TOKEN` secret is used; delete those secrets once the trusted publishers are in place. GitHub Packages uses the workflow's own token.
