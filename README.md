@@ -3,6 +3,7 @@
 [![Verify](https://github.com/alfpricot/tree-sitter-angular-html/actions/workflows/verify.yml/badge.svg?branch=dev)](https://github.com/alfpricot/tree-sitter-angular-html/actions/workflows/verify.yml)
 [![npm](https://img.shields.io/npm/v/tree-sitter-angular-html)](https://www.npmjs.com/package/tree-sitter-angular-html)
 [![crates.io](https://img.shields.io/crates/v/tree-sitter-angular-html)](https://crates.io/crates/tree-sitter-angular-html)
+[![PyPI](https://img.shields.io/pypi/v/tree-sitter-angular-html)](https://pypi.org/project/tree-sitter-angular-html/)
 
 A [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for Angular component templates: `*.component.html` files and the contents of inline `template:` strings. The HTML layer is built in rather than extended from `tree-sitter-html`, because Angular changes how HTML text is lexed: `{{`, `@` followed by a letter, and `}` are syntax, not text. HTML node names follow `tree-sitter-html` (`element`, `start_tag`, `attribute`, `quoted_attribute_value`, ...) so existing HTML queries mostly carry over. A template the grammar cannot parse produces `ERROR` nodes, never a permissive best-effort tree.
 
