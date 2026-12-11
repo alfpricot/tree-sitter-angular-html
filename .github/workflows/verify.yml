@@ -18,8 +18,8 @@
 #                      binding (and, when a path the crate builds from
 #                      changes, build it at its declared minimum Rust
 #                      version), build and test the Node binding (on
-#                      Windows too when the addon build changes, and on
-#                      every push to main), check the crate and npm package
+#                      Windows too on every push to main and every manual
+#                      run), check the crate and npm package
 #                      contents, validate the PR title, scan the working
 #                      tree and Git history for secrets, and lint
 #                      workflow/YAML files. Draft pull requests skip the
@@ -53,8 +53,8 @@ concurrency:
 
 jobs:
   # Bundles the changed-paths check with other small, checkout-only
-  # checks (secret scanning, workflow/YAML linting, and the CI policy
-  # tests) that each used to pay their own per-job minute for a few
+  # checks (secret scanning, workflow/YAML linting, and the release
+  # tooling tests) that each used to pay their own per-job minute for a few
   # seconds of work. It runs on every pull
   # request, so nothing here is skipped for a docs-only change.
   changes:
