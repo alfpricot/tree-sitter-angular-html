@@ -27,7 +27,6 @@ npx --no-install tree-sitter test
 node tools/node-kinds.mjs --check
 node tools/fixture-check.mjs
 node --test tools/*.test.mjs
-node tools/ci-policy.mjs versions
 node tools/package-check.mjs
 npm run lint
 npm run format:check

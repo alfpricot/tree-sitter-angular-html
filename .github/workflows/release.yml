@@ -75,7 +75,6 @@ jobs:
     timeout-minutes: 10
     outputs:
       commit: ${{ steps.release.outputs.commit }}
-      policy: ${{ steps.release.outputs.policy }}
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
@@ -91,9 +90,9 @@ jobs:
           node-version: '26.x'
       - name: Resolve a release tag on main and check its version files
         id: release
-        run: |
-          node tools/release-policy.mjs resolve
-          cp tools/package-check.mjs "$RUNNER_TEMP/release-package-check.mjs"
+        uses: alfpricot/tree-sitter-tools/actions/release-resolve@v1
+        with:
+          tag: ${{ env.TAG }}
       - name: Checkout the validated release commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,7 +112,7 @@ jobs:
       - name: Run corpus and highlight tests
         run: npx --no-install tree-sitter test
       - name: Verify package contents
-        run: node "$RUNNER_TEMP/release-package-check.mjs"
+        uses: alfpricot/tree-sitter-tools/actions/package-check@v1
       - name: Cargo build & test
         run: cargo test --workspace
 
@@ -266,16 +265,6 @@ jobs:
         with:
           ref: ${{ needs.verify.outputs.commit }}
           persist-credentials: false
-      - name: Checkout release tooling
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.verify.outputs.policy }}
-          path: .release-tools
-          sparse-checkout: |
-            tools/release-policy.mjs
-            tools/prebuild-check.mjs
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -291,11 +280,12 @@ jobs:
           merge-multiple: true
       - name: Check the package versions match the tag
         id: package
-        env:
-          RELEASE_COMMIT: ${{ needs.verify.outputs.commit }}
-        run: node .release-tools/tools/release-policy.mjs check-npm
+        uses: alfpricot/tree-sitter-tools/actions/release-check-npm@v1
+        with:
+          tag: ${{ env.TAG }}
+          release-commit: ${{ needs.verify.outputs.commit }}
       - name: Fail if the tarball lacks a prebuilt addon
-        run: node .release-tools/tools/prebuild-check.mjs
+        uses: alfpricot/tree-sitter-tools/actions/prebuild-check@v1
       - name: Publish (skip if this version is already live)
         env:
           PROVENANCE: ${{ steps.package.outputs.provenance }}
@@ -330,16 +320,6 @@ jobs:
         with:
           ref: ${{ needs.verify.outputs.commit }}
           persist-credentials: false
-      - name: Checkout release tooling
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.verify.outputs.policy }}
-          path: .release-tools
-          sparse-checkout: |
-            tools/release-policy.mjs
-            tools/prebuild-check.mjs
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -353,12 +333,13 @@ jobs:
           path: prebuilds
           merge-multiple: true
       - name: Set the package name for GitHub Packages
-        run: |
-          set -euo pipefail
-          npm pkg set "name=@${OWNER}/tree-sitter-angular-html"
-          node .release-tools/tools/release-policy.mjs check-npm
+        run: npm pkg set "name=@${OWNER}/tree-sitter-angular-html"
+      - name: Check the package versions match the tag
+        uses: alfpricot/tree-sitter-tools/actions/release-check-npm@v1
+        with:
+          tag: ${{ env.TAG }}
       - name: Fail if the tarball lacks a prebuilt addon
-        run: node .release-tools/tools/prebuild-check.mjs
+        uses: alfpricot/tree-sitter-tools/actions/prebuild-check@v1
       - name: Publish (skip if this version is already live)
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

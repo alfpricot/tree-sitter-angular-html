@@ -18,8 +18,8 @@
 #                      binding (and, when a path the crate builds from
 #                      changes, build it at its declared minimum Rust
 #                      version), build and test the Node binding (on
-#                      Windows too when the addon build changes, and on
-#                      every push to main), check the crate and npm package
+#                      Windows too on every push to main and every manual
+#                      run), check the crate and npm package
 #                      contents, validate the PR title, scan the working
 #                      tree and Git history for secrets, and lint
 #                      workflow/YAML files. Draft pull requests skip the
@@ -53,8 +53,8 @@ concurrency:
 
 jobs:
   # Bundles the changed-paths check with other small, checkout-only
-  # checks (secret scanning, workflow/YAML linting, and the CI policy
-  # tests) that each used to pay their own per-job minute for a few
+  # checks (secret scanning, workflow/YAML linting, and the release
+  # tooling tests) that each used to pay their own per-job minute for a few
   # seconds of work. It runs on every pull
   # request, so nothing here is skipped for a docs-only change.
   changes:
@@ -77,29 +77,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Cache Gitleaks
-        id: cache-gitleaks
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Install Gitleaks and actionlint
+        uses: alfpricot/tree-sitter-tools/actions/install-checkers@v1
         with:
-          path: ~/.local/bin/gitleaks
-          key: gitleaks-${{ env.GITLEAKS_VERSION }}-linux-x64
-
-      - name: Install Gitleaks
-        if: steps.cache-gitleaks.outputs.cache-hit != 'true'
-        env:
-          VERSION: ${{ env.GITLEAKS_VERSION }}
-        run: |
-          set -euo pipefail
-          tmp="$(mktemp -d)"
-          trap 'rm -rf "$tmp"' EXIT
-          base="https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}"
-          asset="gitleaks_${VERSION}_linux_x64.tar.gz"
-          curl -sSfL -o "$tmp/$asset" "$base/$asset"
-          curl -sSfL -o "$tmp/checksums.txt" "$base/gitleaks_${VERSION}_checksums.txt"
-          ( cd "$tmp" && grep " $asset\$" checksums.txt | sha256sum --check - )
-          mkdir -p "$HOME/.local/bin"
-          tar -xzf "$tmp/$asset" -C "$tmp" gitleaks
-          install -m 0755 "$tmp/gitleaks" "$HOME/.local/bin/gitleaks"
+          gitleaks-version: ${{ env.GITLEAKS_VERSION }}
+          actionlint-version: ${{ env.ACTIONLINT_VERSION }}
 
       - name: Run Gitleaks
         id: scan
@@ -122,30 +104,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
-      - name: Cache actionlint
-        id: cache-actionlint
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.local/bin/actionlint
-          key: actionlint-linux-amd64-${{ env.ACTIONLINT_VERSION }}
-
-      - name: Install actionlint
-        if: steps.cache-actionlint.outputs.cache-hit != 'true'
-        env:
-          VERSION: ${{ env.ACTIONLINT_VERSION }}
-        run: |
-          set -euo pipefail
-          tmp="$(mktemp -d)"
-          trap 'rm -rf "$tmp"' EXIT
-          base="https://github.com/rhysd/actionlint/releases/download/v${VERSION}"
-          asset="actionlint_${VERSION}_linux_amd64.tar.gz"
-          curl -sSfL -o "$tmp/$asset" "$base/$asset"
-          curl -sSfL -o "$tmp/checksums.txt" "$base/actionlint_${VERSION}_checksums.txt"
-          ( cd "$tmp" && grep " $asset\$" checksums.txt | sha256sum --check - )
-          mkdir -p "$HOME/.local/bin"
-          tar -xzf "$tmp/$asset" -C "$tmp" actionlint
-          install -m 0755 "$tmp/actionlint" "$HOME/.local/bin/actionlint"
-
       - name: Run actionlint
         run: $HOME/.local/bin/actionlint -color -ignore 'SC[0-9]+:(info|style):'
 
@@ -153,13 +111,13 @@ jobs:
         with:
           node-version: '26.x'
 
-      - name: Test CI policy
+      - name: Test the release tooling
         run: node --test tools/*.test.mjs
 
       - name: Check Cargo.toml, package.json, and tree-sitter.json agree
         # gala refuses to plan a release when they disagree; failing here
         # catches the drift on the pull request instead of on main.
-        run: node tools/ci-policy.mjs versions
+        uses: alfpricot/tree-sitter-tools/actions/versions@v1
 
       - name: Validate YAML files
         run: |
@@ -206,9 +164,9 @@ jobs:
           echo "conclusion=$conclusion" >> "$GITHUB_OUTPUT"
 
       - id: paths
-        env:
-          PRIOR_VERIFIED: ${{ steps.prior.outputs.conclusion == 'success' }}
-        run: node tools/ci-policy.mjs changes
+        uses: alfpricot/tree-sitter-tools/actions/changes@v1
+        with:
+          prior-verified: ${{ steps.prior.outputs.conclusion == 'success' }}
 
   pr-title:
     name: PR title
@@ -313,7 +271,7 @@ jobs:
         run: cargo test --workspace
 
       - name: Verify package contents
-        run: node tools/package-check.mjs
+        uses: alfpricot/tree-sitter-tools/actions/package-check@v1
 
   msrv:
     name: Rust build at the declared minimum Rust version
@@ -410,7 +368,7 @@ jobs:
         with:
           node-version: '26.x'
       - name: Require successful jobs and only planned skips
-        env:
-          JOB_RESULTS: ${{ toJSON(needs) }}
-          IS_DRAFT: ${{ github.event.pull_request.draft || false }}
-        run: node tools/ci-policy.mjs verify
+        uses: alfpricot/tree-sitter-tools/actions/verify-result@v1
+        with:
+          needs: ${{ toJSON(needs) }}
+          is-draft: ${{ github.event.pull_request.draft || false }}
