@@ -1,10 +1,6 @@
 # Test fixtures
 
-Whole-file Angular templates, one feature area per file, parsed by
-`tools/fixture-check.mjs` on every change (zero `ERROR`/`MISSING` nodes and
-zero zero-width nodes required). The corpus tests in `test/corpus/` assert
-exact tree shapes; these files assert that realistic templates parse end to
-end. All fixtures are synthetic.
+Whole-file Angular templates, one feature area per file, parsed by `tools/fixture-check.mjs` on every change (zero `ERROR`/`MISSING` nodes and zero zero-width nodes required). The corpus tests in `test/corpus/` assert exact tree shapes; these files assert that realistic templates parse end to end. All fixtures are synthetic.
 
 | Fixture | Constructs |
 |---|---|
