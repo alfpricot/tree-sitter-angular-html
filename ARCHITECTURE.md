@@ -31,7 +31,7 @@ The external scanner, adapted from `tree-sitter-html`. It keeps a stack of open 
 
 ### [bindings/node](bindings/node), [bindings/rust](bindings/rust), [bindings/python](bindings/python), and [bindings/go](bindings/go)
 
-The Node addon (`binding.cc`, built by `binding.gyp`, with `index.js` and `index.d.ts`), the Rust crate (`lib.rs` and a `build.rs` that compiles the parser and scanner), the Python package `tree_sitter_angular_html` (a C extension, `binding.c`, built by `setup.py` and `pyproject.toml` as abi3 wheels for CPython 3.11 and later, with type stubs and tests under `bindings/python/tests`), and the Go package (`binding.go`, which compiles the parser and scanner through cgo, in the module declared by `go.mod`). All four expose the language; Node, Rust, and Python also expose the two queries as `HIGHLIGHTS_QUERY` and `INJECTIONS_QUERY`. The npm package and the crate do not ship the Python or Go files.
+The Node addon (`binding.cc`, built by `binding.gyp`, with `index.js` and `index.d.ts`), the Rust crate (`lib.rs` and a `build.rs` that compiles the parser and scanner), the Python package `tree_sitter_angular_html` (a C extension, `binding.c`, built by `setup.py` and `pyproject.toml` as abi3 wheels for CPython 3.11 and later, with type stubs and tests under `bindings/python/tests`), and the Go package (`binding.go`, which compiles the parser and scanner through cgo, in the module declared by `go.mod`). Each exposes the language; Node, Rust, and Python also expose the two queries as `HIGHLIGHTS_QUERY` and `INJECTIONS_QUERY`. The npm package and the crate do not ship the Python or Go files.
 
 ### [test/](test) and [tools/](tools)
 
