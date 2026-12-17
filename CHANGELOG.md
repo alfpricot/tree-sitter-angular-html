@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 (2026-12-17)
+
+### Bug Fixes
+
+* **release:** hold the registry publishes when the Python build is cancelled (#47)
+
 ## 1.2.0 (2026-12-11)
 
 ### Features
